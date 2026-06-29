@@ -1,0 +1,18 @@
+{
+  "@@locale": "ar",
+  "appTitle": "ديسكافري للسطحات",
+  "@appTitle": {
+    "description": "The title of the application"
+  },
+  "home": "الرئيسية",
+  "trips": "الرحلات",
+  "account": "حسابي",
+  "settings": "الإعدادات",
+  "language": "اللغة",
+  "faq": "الأسئلة الشائعة",
+  "tracking": "تتبع الرحلة",
+  "driverInfo": "معلومات السائق",
+  "tripStatus": "حالة الرحلة",
+  "noInternet": "لا يوجد اتصال بالإنترنت",
+  "retry": "إعادة المحاولة"
+}

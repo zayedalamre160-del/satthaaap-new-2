@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "692355839960",
+    "project_id": "satthaapp",
+    "storage_bucket": "satthaapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:692355839960:android:64972737592c044f89a4ad",
+        "android_client_info": {
+          "package_name": "com.discovery.towing"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB-feKxidOsGJiHhmDqWDt32LQeSGeuUGk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
