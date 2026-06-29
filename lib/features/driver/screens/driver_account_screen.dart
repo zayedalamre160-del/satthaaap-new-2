@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:in_app_review/in_app_review.dart';
+import '../../../core/constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/app_settings_provider.dart';
 import '../../../core/widgets/legal_pages.dart';
@@ -199,7 +200,10 @@ class DriverAccountScreen extends ConsumerWidget {
             stream: Supabase.instance.client
                 .from('trips')
                 .stream(primaryKey: ['id'])
-                .eq('driver_id', Supabase.instance.client.auth.currentUser?.id ?? ''),
+                .eq(
+                  'driver_id',
+                  Supabase.instance.client.auth.currentUser?.id ?? '',
+                ),
             builder: (context, snapshot) {
               double earnings = 0;
               if (snapshot.hasData && snapshot.data != null) {
@@ -211,8 +215,13 @@ class DriverAccountScreen extends ConsumerWidget {
               }
               return Card(
                 child: ListTile(
-                  leading: const Icon(Icons.monetization_on, color: Colors.amber),
-                  title: Text(appSettings.isArabic ? 'إجمالي الأرباح' : 'Total Earnings'),
+                  leading: const Icon(
+                    Icons.monetization_on,
+                    color: Colors.amber,
+                  ),
+                  title: Text(
+                    appSettings.isArabic ? 'إجمالي الأرباح' : 'Total Earnings',
+                  ),
                   trailing: snapshot.connectionState == ConnectionState.waiting
                       ? const SizedBox(
                           width: 20,
@@ -406,12 +415,30 @@ class DriverAccountScreen extends ConsumerWidget {
                   ),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () async {
-                    // NOTE: Replace with your actual WhatsApp business number
-                    final url = Uri.parse(
-                      'https://wa.me/971XXXXXXXXX?text=${appSettings.isArabic ? "مرحباً، أنا سائق في تطبيق ديسكافري وأحتاج مساعدة" : "Hello, I am a driver on Discovery app and need help"}',
+                    final url = AppConstants.buildSupportWhatsappUri(
+                      appSettings.isArabic
+                          ? 'مرحباً، أنا سائق في تطبيق ديسكافري وأحتاج مساعدة'
+                          : 'Hello, I am a driver on Discovery app and need help',
                     );
+
+                    if (url == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            appSettings.isArabic
+                                ? 'رقم واتساب للدعم غير مُعد بعد'
+                                : 'Support WhatsApp number is not configured yet',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+
                     if (await canLaunchUrl(url)) {
-                      await launchUrl(url, mode: LaunchMode.externalApplication);
+                      await launchUrl(
+                        url,
+                        mode: LaunchMode.externalApplication,
+                      );
                     }
                   },
                 ),
@@ -473,11 +500,13 @@ class DriverAccountScreen extends ConsumerWidget {
                   ),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () {
-                    SharePlus.instance.share(ShareParams(
-                      text: appSettings.isArabic
-                          ? 'حمّل تطبيق ديسكافري لخدمات السطحات والإنقاذ على الطريق! https://play.google.com/store/apps/details?id=com.discovery.towing'
-                          : 'Download Discovery Towing App for roadside assistance! https://play.google.com/store/apps/details?id=com.discovery.towing',
-                    ));
+                    SharePlus.instance.share(
+                      ShareParams(
+                        text: appSettings.isArabic
+                            ? 'حمّل تطبيق ديسكافري لخدمات السطحات والإنقاذ على الطريق! https://play.google.com/store/apps/details?id=com.discovery.towing'
+                            : 'Download Discovery Towing App for roadside assistance! https://play.google.com/store/apps/details?id=com.discovery.towing',
+                      ),
+                    );
                   },
                 ),
                 const Divider(height: 1),
@@ -492,7 +521,9 @@ class DriverAccountScreen extends ConsumerWidget {
                     if (await inAppReview.isAvailable()) {
                       inAppReview.requestReview();
                     } else {
-                      inAppReview.openStoreListing(appStoreId: 'com.discovery.towing');
+                      inAppReview.openStoreListing(
+                        appStoreId: 'com.discovery.towing',
+                      );
                     }
                   },
                 ),
@@ -519,15 +550,14 @@ class DriverAccountScreen extends ConsumerWidget {
 
           // Delete Account Button
           TextButton.icon(
-            onPressed: () => _showDeleteAccountDialog(context, ref, appSettings.isArabic),
+            onPressed: () =>
+                _showDeleteAccountDialog(context, ref, appSettings.isArabic),
             icon: const Icon(Icons.delete_forever, size: 18),
             label: Text(
               appSettings.isArabic ? 'حذف الحساب نهائياً' : 'Delete Account',
               style: const TextStyle(fontSize: 13),
             ),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.grey,
-            ),
+            style: TextButton.styleFrom(foregroundColor: Colors.grey),
           ),
         ],
       ),
@@ -555,7 +585,11 @@ class DriverAccountScreen extends ConsumerWidget {
     );
   }
 
-  void _showDeleteAccountDialog(BuildContext context, WidgetRef ref, bool isArabic) {
+  void _showDeleteAccountDialog(
+    BuildContext context,
+    WidgetRef ref,
+    bool isArabic,
+  ) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -568,7 +602,10 @@ class DriverAccountScreen extends ConsumerWidget {
             Expanded(
               child: Text(
                 isArabic ? 'حذف الحساب' : 'Delete Account',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ),
           ],
@@ -597,7 +634,11 @@ class DriverAccountScreen extends ConsumerWidget {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(isArabic ? 'فشل حذف الحساب: $e' : 'Failed to delete account: $e'),
+                      content: Text(
+                        isArabic
+                            ? 'فشل حذف الحساب: $e'
+                            : 'Failed to delete account: $e',
+                      ),
                       backgroundColor: Colors.red,
                     ),
                   );

@@ -76,10 +76,7 @@ mixin DriverTrackingActionsMixin<T extends ConsumerStatefulWidget>
     });
   }
 
-  Future<void> _handlePaymentTimeout(
-    WidgetRef ref,
-    String tripId,
-  ) async {
+  Future<void> _handlePaymentTimeout(WidgetRef ref, String tripId) async {
     try {
       await ref
           .read(tripControllerProvider.notifier)
@@ -175,10 +172,7 @@ mixin DriverTrackingActionsMixin<T extends ConsumerStatefulWidget>
   // إلغاء الرحلة
   // ═══════════════════════════════════════════════
 
-  Future<void> cancelTrip(
-    WidgetRef ref,
-    String tripId,
-  ) async {
+  Future<void> cancelTrip(WidgetRef ref, String tripId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -244,8 +238,9 @@ mixin DriverTrackingActionsMixin<T extends ConsumerStatefulWidget>
   Future<void> confirmChangeDestination(
     double lat,
     double lng,
-    String label,
-  ) async {
+    String label, {
+    VoidCallback? onConfirmed,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -268,23 +263,17 @@ mixin DriverTrackingActionsMixin<T extends ConsumerStatefulWidget>
     );
 
     if (confirmed == true && mounted) {
-      // تغيير الوجهة فعلياً وإعادة حساب المسار
-      _forceRouteToDestination(lat, lng, label);
+      onConfirmed?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم توجيه الملاحة إلى $label'),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(bottom: 120, left: 16, right: 16),
+          duration: const Duration(seconds: 2),
+        ),
+      );
     }
-  }
-
-  /// إعادة حساب المسار قسرياً إلى وجهة محددة
-  void _forceRouteToDestination(double lat, double lng, String label) {
-    // عرض رسالة للمستخدم - المسار سيتحدث تلقائياً مع التحديث الدوري القادم
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم توجيه الملاحة إلى $label'),
-        backgroundColor: Colors.green,
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.only(bottom: 120, left: 16, right: 16),
-        duration: const Duration(seconds: 2),
-      ),
-    );
   }
 
   // ═══════════════════════════════════════════════

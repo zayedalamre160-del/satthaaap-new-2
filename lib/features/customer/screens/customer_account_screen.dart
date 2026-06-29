@@ -11,6 +11,7 @@ import '../../../features/auth/edit_profile_screen.dart';
 import '../../wallet/wallet_controller.dart';
 import '../../support/screens/support_tickets_screen.dart';
 import '../../notifications/notification_history_screen.dart';
+import '../../../core/constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/app_settings_provider.dart';
 import '../../../core/widgets/legal_pages.dart';
@@ -170,7 +171,9 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              appSettings.isArabic ? 'رصيد المحفظة' : 'Wallet Balance',
+                              appSettings.isArabic
+                                  ? 'رصيد المحفظة'
+                                  : 'Wallet Balance',
                               style: const TextStyle(
                                 fontSize: 14,
                                 color: AppTheme.textSecondary,
@@ -526,7 +529,9 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen>
                     } else {
                       // Fallback to store page if in-app review is not available
                       // NOTE: Replace with your actual App Store ID after publishing
-                      inAppReview.openStoreListing(appStoreId: 'com.discovery.towing');
+                      inAppReview.openStoreListing(
+                        appStoreId: 'com.discovery.towing',
+                      );
                     }
                   },
                 ),
@@ -540,10 +545,26 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen>
                   ),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () async {
-                    // NOTE: Replace with your actual WhatsApp business number
-                    final url = Uri.parse(
-                      'https://wa.me/971XXXXXXXXX?text=مرحباً، أحتاج مساعدة في تطبيق ديسكافري',
+                    final url = AppConstants.buildSupportWhatsappUri(
+                      appSettings.isArabic
+                          ? 'مرحباً، أحتاج مساعدة في تطبيق ديسكافري'
+                          : 'Hello, I need help with the Discovery app',
                     );
+
+                    if (url == null) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            appSettings.isArabic
+                                ? 'رقم واتساب للدعم غير مُعد بعد'
+                                : 'Support WhatsApp number is not configured yet',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+
                     if (await canLaunchUrl(url)) {
                       await launchUrl(
                         url,
@@ -575,15 +596,14 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen>
 
           // Delete Account Button
           TextButton.icon(
-            onPressed: () => _showDeleteAccountDialog(ref, appSettings.isArabic),
+            onPressed: () =>
+                _showDeleteAccountDialog(ref, appSettings.isArabic),
             icon: const Icon(Icons.delete_forever, size: 18),
             label: Text(
               appSettings.isArabic ? 'حذف الحساب نهائياً' : 'Delete Account',
               style: const TextStyle(fontSize: 13),
             ),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.grey,
-            ),
+            style: TextButton.styleFrom(foregroundColor: Colors.grey),
           ),
         ],
       ),
@@ -603,7 +623,10 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen>
             Expanded(
               child: Text(
                 isArabic ? 'حذف الحساب' : 'Delete Account',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
             ),
           ],
@@ -632,7 +655,11 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen>
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(isArabic ? 'فشل حذف الحساب: $e' : 'Failed to delete account: $e'),
+                      content: Text(
+                        isArabic
+                            ? 'فشل حذف الحساب: $e'
+                            : 'Failed to delete account: $e',
+                      ),
                       backgroundColor: Colors.red,
                     ),
                   );

@@ -16,7 +16,7 @@ void main() {
       'vehicle_type': 'سيارة صالون 🚗',
       'vehicle_plate': 'ABC-1234',
       'wallet_balance': 250.50,
-      'rating': 4.8,
+      'average_rating': 4.8,
       'total_trips': 42,
       'created_at': '2026-01-01T00:00:00.000Z',
       'updated_at': '2026-02-01T00:00:00.000Z',

@@ -17,12 +17,23 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-// Load local.properties for Google Maps API key
+// Load local.properties for Google Maps API key or fall back to environment / Gradle property.
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(FileInputStream(localPropertiesFile))
 }
+
+val googleMapsApiKey = localProperties.getProperty("GOOGLE_MAPS_API_KEY")
+    ?: providers.gradleProperty("GOOGLE_MAPS_API_KEY").orNull
+    ?: System.getenv("GOOGLE_MAPS_API_KEY")
+    ?: ""
+
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+    && !keystoreProperties.getProperty("keyAlias").isNullOrBlank()
+    && !keystoreProperties.getProperty("keyPassword").isNullOrBlank()
+    && !keystoreProperties.getProperty("storeFile").isNullOrBlank()
+    && !keystoreProperties.getProperty("storePassword").isNullOrBlank()
 
 android {
     namespace = "com.discovery.towing"
@@ -46,24 +57,30 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        // Inject Google Maps API key from local.properties
-        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = localProperties.getProperty("GOOGLE_MAPS_API_KEY", "")
+        // Inject Google Maps API key from local.properties, Gradle property, or environment variable.
+        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = googleMapsApiKey
     }
 
     signingConfigs {
         create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-            storePassword = keystoreProperties["storePassword"] as String?
+            if (hasReleaseKeystore) {
+                keyAlias = keystoreProperties["keyAlias"] as String?
+                keyPassword = keystoreProperties["keyPassword"] as String?
+                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+                storePassword = keystoreProperties["storePassword"] as String?
+            }
         }
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

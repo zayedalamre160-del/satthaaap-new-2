@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants.dart';
 import '../../core/enums/enums.dart';
 
 /// Repository for authentication and user profile operations
@@ -66,6 +69,13 @@ class AuthRepository {
 
   /// Get user profile
   Future<Map<String, dynamic>?> getProfile(String userId) async {
+    final current = currentUser;
+    if (current != null && current.id == userId) {
+      final response = await _client.rpc('get_my_profile');
+      if (response == null) return null;
+      return Map<String, dynamic>.from(response as Map);
+    }
+
     final response = await _client
         .from('profiles')
         .select()
@@ -150,7 +160,11 @@ class AuthRepository {
 
   /// Update driver online status using RPC function
   /// يستخدم Database Function مع SECURITY DEFINER لتجاوز RLS
-  Future<void> setDriverOnlineStatus(String userId, bool isOnline) async {
+  Future<void> setDriverOnlineStatus(
+    String userId,
+    bool isOnline, {
+    String? tripId,
+  }) async {
     debugPrint(
       '🔄 AuthRepository: Setting driver $userId online status to $isOnline',
     );
@@ -158,31 +172,18 @@ class AuthRepository {
       // محاولة استخدام RPC function أولاً
       await _client.rpc(
         'set_driver_online',
-        params: {'p_driver_id': userId, 'p_is_online': isOnline},
+        params: {
+          'p_driver_id': userId,
+          'p_is_online': isOnline,
+          'p_trip_id': tripId,
+        },
       );
       debugPrint(
         '✅ AuthRepository: Driver online status updated successfully via RPC',
       );
     } catch (rpcError) {
-      debugPrint(
-        '⚠️ AuthRepository: RPC failed ($rpcError), trying direct update...',
-      );
-      // Fallback: التحديث المباشر (يعمل إذا كان المستخدم هو السائق نفسه)
-      try {
-        await _client
-            .from('profiles')
-            .update({
-              'is_online': isOnline,
-              'updated_at': DateTime.now().toIso8601String(),
-            })
-            .eq('id', userId);
-        debugPrint(
-          '✅ AuthRepository: Driver online status updated via direct update',
-        );
-      } catch (e) {
-        debugPrint('❌ AuthRepository: Error updating driver status: $e');
-        rethrow;
-      }
+      debugPrint('❌ AuthRepository: RPC failed while updating driver status: $rpcError');
+      rethrow;
     }
   }
 
@@ -192,19 +193,30 @@ class AuthRepository {
   /// حذف حساب المستخدم - مطلوب من Apple و Google للنشر
   Future<void> deleteAccount(String userId) async {
     debugPrint('🗑️ AuthRepository: Deleting account for user $userId');
+
+    final session = _client.auth.currentSession;
+    final accessToken = session?.accessToken;
+    if (accessToken == null || accessToken.isEmpty) {
+      throw Exception('لا توجد جلسة صالحة لحذف الحساب');
+    }
+
     try {
-      // حذف البيانات المرتبطة بالمستخدم
-      await _client.from('wallet_transactions').delete().eq('user_id', userId);
-      await _client.from('support_tickets').delete().eq('user_id', userId);
-      await _client.from('notifications').delete().eq('user_id', userId);
-      
-      // حذف الملف الشخصي
-      await _client.from('profiles').delete().eq('id', userId);
-      
-      // تسجيل الخروج
+      final response = await http.post(
+        Uri.parse('${AppConstants.supabaseUrl}/functions/v1/delete-account'),
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': AppConstants.supabaseAnonKey,
+          'Authorization': 'Bearer $accessToken',
+        },
+        body: jsonEncode({'userId': userId}),
+      );
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('فشل حذف الحساب: ${response.body}');
+      }
+
       await _client.auth.signOut();
-      
-      debugPrint('✅ AuthRepository: Account deleted successfully');
+      debugPrint('✅ AuthRepository: Account deleted securely via Edge Function');
     } catch (e) {
       debugPrint('❌ AuthRepository: Error deleting account: $e');
       rethrow;

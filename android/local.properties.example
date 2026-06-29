@@ -1,0 +1,6 @@
+# Copy only the values you need into your real android/local.properties file.
+# Keep the real local.properties out of git.
+# Flutter may also add sdk.dir locally on your machine.
+# You can alternatively supply GOOGLE_MAPS_API_KEY via environment or Gradle property.
+
+GOOGLE_MAPS_API_KEY=YOUR_GOOGLE_MAPS_API_KEY

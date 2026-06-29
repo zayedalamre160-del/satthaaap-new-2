@@ -111,12 +111,12 @@ class AdminRepository {
     return List<Map<String, dynamic>>.from(response);
   }
 
-  /// Delete a user (needs to be done carefully due to foreign keys)
-  /// In this app, we might just ban them or delete their profile if allowed.
+  /// Ban / disable a user account from the admin panel.
   Future<void> deleteUser(String userId) async {
-    // Note: Due to foreign keys (trips, tickets) this might fail if they have records.
-    // A better approach is to add an 'is_banned' column, but for now we try to delete profile.
-    await _client.from('profiles').delete().eq('id', userId);
+    await _client.rpc(
+      'admin_ban_user',
+      params: {'p_user_id': userId, 'p_is_banned': true},
+    );
   }
 
   /// Get pending withdrawal requests

@@ -201,14 +201,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
-      if (userId == null) return;
-
-      // حذف البروفايل من جدول profiles
-      await Supabase.instance.client.from('profiles').delete().eq('id', userId);
-
-      // تسجيل الخروج
-      await ref.read(authControllerProvider.notifier).signOut();
+      await ref.read(authControllerProvider.notifier).deleteAccount();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

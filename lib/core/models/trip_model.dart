@@ -73,8 +73,8 @@ class Trip {
       driverCurrentLat: (json['driver_current_lat'] as num?)?.toDouble(),
       driverCurrentLng: (json['driver_current_lng'] as num?)?.toDouble(),
       driverHeading: (json['driver_heading'] as num?)?.toDouble(),
-      driverRating: json['driver_rating'] as int?,
-      ratingComment: json['rating_comment'] as String?,
+      driverRating: json['customer_rating'] as int?,
+      ratingComment: json['customer_comment'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(
         (json['updated_at'] ?? json['created_at']) as String,
@@ -106,8 +106,8 @@ class Trip {
       if (driverCurrentLat != null) 'driver_current_lat': driverCurrentLat,
       if (driverCurrentLng != null) 'driver_current_lng': driverCurrentLng,
       if (driverHeading != null) 'driver_heading': driverHeading,
-      if (driverRating != null) 'driver_rating': driverRating,
-      if (ratingComment != null) 'rating_comment': ratingComment,
+      if (driverRating != null) 'customer_rating': driverRating,
+      if (ratingComment != null) 'customer_comment': ratingComment,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };

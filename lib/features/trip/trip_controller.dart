@@ -132,26 +132,15 @@ class TripController extends Notifier<TripState> {
 
   /// إرسال إشعار للسائق في الخلفية
   void _sendDriverNotification(String driverId, String carType, String tripId) {
-    Supabase.instance.client
-        .from('profiles')
-        .select('fcm_token')
-        .eq('id', driverId)
-        .maybeSingle()
-        .then((driverProfile) {
-          if (driverProfile != null && driverProfile['fcm_token'] != null) {
-            String token = driverProfile['fcm_token'] as String;
-            FcmSender.sendPushNotification(
-              fcmToken: token,
-              title: 'طلب سطحة جديد! 🚨',
-              body:
-                  'يوجد عميل قيد الانتظار لخدمة $carType، افتح التطبيق للقبول!',
-              data: {'tripId': tripId},
-            );
-          }
-        })
-        .catchError((e) {
-          debugPrint('خطأ في إرسال الإشعار للسائق: $e');
-        });
+    FcmSender.sendPushNotification(
+      driverId: driverId,
+      tripId: tripId,
+      title: 'طلب سطحة جديد! 🚨',
+      body: 'يوجد عميل قيد الانتظار لخدمة $carType، افتح التطبيق للقبول!',
+      data: {'type': 'trip_request'},
+    ).catchError((e) {
+      debugPrint('خطأ في إرسال الإشعار للسائق: $e');
+    });
   }
 
   /// Listen to trip updates
@@ -245,7 +234,7 @@ class TripController extends Notifier<TripState> {
     // إعادة السائق للحالة المتصلة - يجب أن تتم دائماً حتى لو فشلت خطوة سابقة
     if (driverId != null) {
       try {
-        await _repo.setDriverOnlineStatus(driverId, true);
+        await _repo.setDriverOnlineStatus(driverId, true, tripId: tripId);
         debugPrint(
           '🟢 TripController: Driver $driverId set back to online after customer cancellation',
         );

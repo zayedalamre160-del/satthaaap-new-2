@@ -89,6 +89,17 @@ class AuthController extends Notifier<AuthState> {
         }
 
         if (profile != null) {
+          if (profile['is_banned'] == true) {
+            await _repo.signOut();
+            state = state.copyWith(
+              isLoading: false,
+              isAuthenticated: false,
+              isInitialized: true,
+              error: 'تم تعطيل هذا الحساب من الإدارة.',
+            );
+            return;
+          }
+
           final userRole = UserRole.fromString(profile['role']);
 
           state = state.copyWith(
@@ -208,6 +219,17 @@ class AuthController extends Notifier<AuthState> {
           );
         }
         if (profile != null) {
+          if (profile['is_banned'] == true) {
+            await _repo.signOut();
+            state = state.copyWith(
+              isLoading: false,
+              isAuthenticated: false,
+              isInitialized: true,
+              error: 'تم تعطيل هذا الحساب من الإدارة.',
+            );
+            return;
+          }
+
           final userRole = UserRole.fromString(profile['role']);
 
           state = state.copyWith(

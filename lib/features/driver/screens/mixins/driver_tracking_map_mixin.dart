@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/enums/enums.dart';
 import '../../../../core/utils/map_utils.dart';
@@ -15,7 +17,6 @@ import '../../../trip/trip_controller.dart';
 /// Mixin يحتوي على كل منطق الخريطة، الملاحة، تتبع الموقع، والأنيميشن
 mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
     on ConsumerState<T>, TickerProviderStateMixin<T> {
-
   // ═══════ Map Controller ═══════
   GoogleMapController? mapController;
   final Set<Marker> markers = {};
@@ -28,10 +29,16 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
 
   // ═══════ Kalman Filter لتنعيم GPS ═══════
   final SimpleKalmanFilter _kalmanLat = SimpleKalmanFilter(
-    initialEstimate: 0, errorEstimate: 1.0, errorMeasure: 3.0, q: 0.01,
+    initialEstimate: 0,
+    errorEstimate: 1.0,
+    errorMeasure: 3.0,
+    q: 0.01,
   );
   final SimpleKalmanFilter _kalmanLng = SimpleKalmanFilter(
-    initialEstimate: 0, errorEstimate: 1.0, errorMeasure: 3.0, q: 0.01,
+    initialEstimate: 0,
+    errorEstimate: 1.0,
+    errorMeasure: 3.0,
+    q: 0.01,
   );
   bool _kalmanInitialized = false;
 
@@ -41,6 +48,8 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
   String? distanceText;
   bool lastPhaseIsPickup = true;
   Timer? _routeRefreshTimer;
+  LatLng? _manualNavigationDestination;
+  String? _manualNavigationLabel;
 
   // ═══════ Off-Route Detection ═══════
   List<LatLng> _currentRoutePoints = [];
@@ -113,7 +122,12 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
 
   /// تحميل أيقونات الانعطاف مسبقاً
   Future<void> _preloadTurnIcons() async {
-    for (final maneuver in ['turn-right', 'turn-left', 'uturn-right', 'uturn-left']) {
+    for (final maneuver in [
+      'turn-right',
+      'turn-left',
+      'uturn-right',
+      'uturn-left',
+    ]) {
       final icon = await NavigationUtils.createTurnIcon(maneuver);
       if (icon != null) {
         _turnIcons[maneuver] = icon;
@@ -153,11 +167,7 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
           _animateDriverPosition(filteredPos, smoothedHeading);
           ref
               .read(tripControllerProvider.notifier)
-              .updateDriverLocation(
-                filteredLat,
-                filteredLng,
-                smoothedHeading,
-              );
+              .updateDriverLocation(filteredLat, filteredLng, smoothedHeading);
         }
       },
       onError: (e) {
@@ -204,7 +214,9 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
     _isOffRoute = minDist > 80;
 
     if (_isOffRoute && !wasOffRoute) {
-      debugPrint('⚠️ Off-route detected! Distance: ${minDist.toStringAsFixed(0)}m');
+      debugPrint(
+        '⚠️ Off-route detected! Distance: ${minDist.toStringAsFixed(0)}m',
+      );
       // إعادة حساب المسار فوراً
       _routeService.resetOrigin();
     }
@@ -217,9 +229,12 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
     final dLng = (b.longitude - a.longitude) * math.pi / 180;
     final aLat = a.latitude * math.pi / 180;
     final bLat = b.latitude * math.pi / 180;
-    final h = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(aLat) * math.cos(bLat) *
-            math.sin(dLng / 2) * math.sin(dLng / 2);
+    final h =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(aLat) *
+            math.cos(bLat) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
     return 2 * earthRadius * math.asin(math.sqrt(h));
   }
 
@@ -289,7 +304,7 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
           displayedHeading,
           180, // مسافة الإزاحة أمام السائق
         );
-        
+
         mapController!.moveCamera(
           CameraUpdate.newCameraPosition(
             CameraPosition(
@@ -356,26 +371,9 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
     TripStatus status,
     LatLng driverPos,
   ) async {
-    LatLng? destination;
-    bool isToPickup = false;
-
-    if (status.index >= TripStatus.paid.index &&
-        status.index < TripStatus.liftedConfirmed.index) {
-      final pLat = (trip['pickup_lat'] as num?)?.toDouble();
-      final pLng = (trip['pickup_lng'] as num?)?.toDouble();
-      if (pLat != null && pLng != null) {
-        destination = LatLng(pLat, pLng);
-        isToPickup = true;
-      }
-    } else if (status.index >= TripStatus.liftedConfirmed.index &&
-        status.index < TripStatus.completed.index) {
-      final dLat = (trip['dropoff_lat'] as num?)?.toDouble();
-      final dLng = (trip['dropoff_lng'] as num?)?.toDouble();
-      if (dLat != null && dLng != null) {
-        destination = LatLng(dLat, dLng);
-        isToPickup = false;
-      }
-    }
+    final navTarget = resolveNavigationTarget(trip, status);
+    final destination = navTarget?.position;
+    final isToPickup = navTarget?.isPickup ?? false;
 
     if (destination == null) {
       if (mounted) {
@@ -391,6 +389,8 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
 
     if (isToPickup != lastPhaseIsPickup) {
       lastPhaseIsPickup = isToPickup;
+      _manualNavigationDestination = null;
+      _manualNavigationLabel = null;
       _routeService.resetOrigin();
       polylines.clear();
       etaText = null;
@@ -453,7 +453,11 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
   // بناء الخريطة
   // ═══════════════════════════════════════════════
 
-  Widget buildLiveMap(Map<String, dynamic> trip, TripStatus status, BuildContext context) {
+  Widget buildLiveMap(
+    Map<String, dynamic> trip,
+    TripStatus status,
+    BuildContext context,
+  ) {
     final pickupLat = (trip['pickup_lat'] as num?)?.toDouble();
     final pickupLng = (trip['pickup_lng'] as num?)?.toDouble();
     final dropoffLat = (trip['dropoff_lat'] as num?)?.toDouble();
@@ -534,7 +538,10 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
 
       if (isNavigating) {
         targetCamera = NavigationUtils.offsetLatLng(
-          driverLat, driverLng, driverHeading, 180,
+          driverLat,
+          driverLng,
+          driverHeading,
+          180,
         );
         cameraZoom = 18;
         cameraTilt = 55;
@@ -547,7 +554,8 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
           markerId: const MarkerId('driver'),
           position: driverPos,
           rotation: driverHeading,
-          icon: navArrowIcon ??
+          icon:
+              navArrowIcon ??
               BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
           anchor: const Offset(0.5, 0.5),
           flat: true,
@@ -627,21 +635,26 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
           compassEnabled: false,
           mapToolbarEnabled: false,
           padding: EdgeInsets.only(
-            top: showETA ? 140 : 0, 
-            bottom: isNavigating ? 140 : 0
+            top: showETA ? 140 : 0,
+            bottom: isNavigating ? 140 : 0,
           ),
         ),
-        if (showETA) _buildGoogleMapsNavigationUI(
-            status, 
-            (driverLat != null && driverLng != null) ? LatLng(driverLat, driverLng) : targetCamera
-        ),
+        if (showETA)
+          _buildGoogleMapsNavigationUI(
+            status,
+            (driverLat != null && driverLng != null)
+                ? LatLng(driverLat, driverLng)
+                : targetCamera,
+          ),
       ],
     );
   }
 
   Widget _buildGoogleMapsNavigationUI(TripStatus status, LatLng driverPos) {
     final isToPickup = status.index < TripStatus.liftedConfirmed.index;
-    final color = isToPickup ? const Color(0xFF1557B0) : const Color(0xFF0D652D);
+    final color = isToPickup
+        ? const Color(0xFF1557B0)
+        : const Color(0xFF0D652D);
 
     // حساب المسافة للمنعطف القادم
     String nextTurnText = '';
@@ -651,18 +664,18 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
     if (_currentManeuvers.isNotEmpty) {
       final maneuver = _currentManeuvers.first;
       nextTurnText = maneuver.instruction;
-      
+
       final distMeters = _haversineDistance(driverPos, maneuver.position);
       if (distMeters < 50) {
         nextTurnDistance = 'الآن';
         // إزالة المنعطف إذا اقتربنا جداً
         if (distMeters < 15) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-             if(mounted && _currentManeuvers.isNotEmpty) {
-               setState(() {
-                 _currentManeuvers.removeAt(0);
-               });
-             }
+            if (mounted && _currentManeuvers.isNotEmpty) {
+              setState(() {
+                _currentManeuvers.removeAt(0);
+              });
+            }
           });
         }
       } else if (distMeters < 1000) {
@@ -739,7 +752,7 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
               ),
             ),
           ),
-          
+
           // لوحة وقت الوصول السفلية (Bottom ETA Panel)
           Positioned(
             bottom: 12,
@@ -757,7 +770,10 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
                     offset: Offset(0, -2),
                   ),
                 ],
-                border: Border.all(color: color.withValues(alpha: 0.5), width: 2),
+                border: Border.all(
+                  color: color.withValues(alpha: 0.5),
+                  width: 2,
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -792,7 +808,7 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${distanceText ?? '--'} • ${isToPickup ? 'نحو الاستلام' : 'نحو الوجهة'}',
+                        '${distanceText ?? '--'} • ${_manualNavigationLabel ?? (isToPickup ? 'نحو الاستلام' : 'نحو الوجهة')}',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -806,21 +822,35 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
                     GestureDetector(
                       onTap: () => recenterCamera(ref),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: color,
                           borderRadius: BorderRadius.circular(30),
                           boxShadow: const [
-                            BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
-                          ]
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.my_location, color: Colors.white, size: 20),
+                            Icon(
+                              Icons.my_location,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'إعادة تمركز',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -834,4 +864,133 @@ mixin DriverTrackingMapMixin<T extends ConsumerStatefulWidget>
       ),
     );
   }
+
+  bool hasNavigationPhase(TripStatus status) {
+    return status.index >= TripStatus.paid.index &&
+        status.index < TripStatus.completed.index;
+  }
+
+  bool canManualNavigateToPickup(TripStatus status) {
+    return status.index >= TripStatus.paid.index &&
+        status.index < TripStatus.liftedConfirmed.index;
+  }
+
+  bool canManualNavigateToDropoff(TripStatus status) {
+    return status.index >= TripStatus.liftedConfirmed.index &&
+        status.index < TripStatus.completed.index;
+  }
+
+  NavigationTarget? resolveNavigationTarget(
+    Map<String, dynamic> trip,
+    TripStatus status,
+  ) {
+    if (_manualNavigationDestination != null) {
+      final isPickupPhase = canManualNavigateToPickup(status);
+      final isDropoffPhase = canManualNavigateToDropoff(status);
+
+      if (isPickupPhase || isDropoffPhase) {
+        return NavigationTarget(
+          position: _manualNavigationDestination!,
+          label: _manualNavigationLabel ?? 'وجهة مخصصة',
+          isPickup: isPickupPhase,
+        );
+      }
+    }
+
+    if (status.index >= TripStatus.paid.index &&
+        status.index < TripStatus.liftedConfirmed.index) {
+      final pLat = (trip['pickup_lat'] as num?)?.toDouble();
+      final pLng = (trip['pickup_lng'] as num?)?.toDouble();
+      if (pLat != null && pLng != null) {
+        return NavigationTarget(
+          position: LatLng(pLat, pLng),
+          label: 'موقع الاستلام',
+          isPickup: true,
+        );
+      }
+    }
+
+    if (status.index >= TripStatus.liftedConfirmed.index &&
+        status.index < TripStatus.completed.index) {
+      final dLat = (trip['dropoff_lat'] as num?)?.toDouble();
+      final dLng = (trip['dropoff_lng'] as num?)?.toDouble();
+      if (dLat != null && dLng != null) {
+        return NavigationTarget(
+          position: LatLng(dLat, dLng),
+          label: 'موقع التسليم',
+          isPickup: false,
+        );
+      }
+    }
+
+    return null;
+  }
+
+  void setManualNavigationTarget(double lat, double lng, String label) {
+    _manualNavigationDestination = LatLng(lat, lng);
+    _manualNavigationLabel = label;
+    _routeService.resetOrigin();
+    if (mounted) {
+      setState(() {
+        polylines.clear();
+        etaText = null;
+        distanceText = null;
+        _currentManeuvers = [];
+      });
+    }
+  }
+
+  Future<void> openExternalNavigation(
+    BuildContext context,
+    Map<String, dynamic> trip,
+    TripStatus status,
+  ) async {
+    final target = resolveNavigationTarget(trip, status);
+    if (target == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('لا توجد وجهة ملاحة متاحة في هذه المرحلة'),
+        ),
+      );
+      return;
+    }
+
+    final lat = target.position.latitude;
+    final lng = target.position.longitude;
+
+    final candidateUris = <Uri>[
+      if (Platform.isAndroid) Uri.parse('google.navigation:q=$lat,$lng&mode=d'),
+      if (Platform.isIOS)
+        Uri.parse('comgooglemaps://?daddr=$lat,$lng&directionsmode=driving'),
+      if (Platform.isIOS) Uri.parse('maps://?daddr=$lat,$lng&dirflg=d'),
+      Uri.parse(
+        'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
+      ),
+    ];
+
+    for (final uri in candidateUris) {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    }
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تعذر فتح تطبيق الملاحة على هذا الجهاز')),
+    );
+  }
+}
+
+class NavigationTarget {
+  final LatLng position;
+  final String label;
+  final bool isPickup;
+
+  const NavigationTarget({
+    required this.position,
+    required this.label,
+    required this.isPickup,
+  });
 }

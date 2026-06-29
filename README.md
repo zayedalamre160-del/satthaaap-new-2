@@ -1,109 +1,188 @@
 # 🚛 ديسكافري - Discovery Towing
 
-تطبيق خدمات السطحات والإنقاذ على الطريق في الإمارات العربية المتحدة.
+تطبيق خدمات السطحات والإنقاذ على الطريق، مبني بـ Flutter + Supabase + Firebase.
 
-## 📋 المميزات
+## الحالة الحالية
 
-- **العميل**: طلب سطحة، تتبع حي، دفع عبر المحفظة، تاريخ الرحلات
-- **السائق**: استقبال الطلبات، ملاحة GPS، إدارة الأرباح، تقييمات
-- **الأدمن**: لوحة تحكم، إدارة المستخدمين، التقارير المالية، تذاكر الدعم
-- **عام**: إشعارات Push، تتبع حي GPS، دعم العربية/الإنجليزية
+تمت إعادة ضبط الأساس الأمني للمشروع في هذه المرحلة بحيث:
+- لا توجد مفاتيح Service Role داخل تطبيق Flutter.
+- إرسال Push Notifications أصبح مخصصًا للتنفيذ عبر **Supabase Edge Functions**.
+- تم إضافة سكربت أمني جديد لقاعدة البيانات داخل:
+  - `database/2026_06_29_phase1_security_hardening.sql`
+- تم تجهيز Edge Functions داخل:
+  - `supabase/functions/dispatch-trip-notification`
+  - `supabase/functions/delete-account`
 
-## 🏗️ بنية المشروع
+## هيكل المشروع
 
-```
+```text
 lib/
-├── config/          # Router (GoRouter)
+├── config/
 ├── core/
-│   ├── constants/   # App strings, service types
-│   ├── enums/       # TripStatus, UserRole
-│   ├── models/      # Trip, Profile models
-│   ├── providers/   # App settings provider
-│   ├── services/    # FCM, Location, Pricing, Route, etc.
-│   ├── theme/       # App theme (light/dark)
-│   ├── utils/       # Extensions, map utils, navigation
-│   └── widgets/     # Common widgets, FAQ, legal pages
 ├── features/
-│   ├── admin/       # Admin dashboard & management
-│   ├── auth/        # Login, signup, profile edit
-│   ├── customer/    # Customer screens & shell
-│   ├── driver/      # Driver screens, widgets & shell
-│   ├── notifications/ # Notification history
-│   ├── support/     # Support tickets
-│   ├── trip/        # Trip controller & repository
-│   └── wallet/      # Wallet controller & repository
-└── l10n/            # Localization (ar/en)
+├── l10n/
+└── main.dart
+
+database/
+supabase/functions/
+.github/workflows/
 ```
 
-## 🚀 الإعداد والتشغيل
+## المتطلبات
 
-### المتطلبات
-- Flutter SDK 3.10+
-- حساب [Supabase](https://supabase.com)
-- مفتاح [Google Maps API](https://console.cloud.google.com)
-- مشروع [Firebase](https://console.firebase.google.com) (للإشعارات و Crashlytics)
+- Flutter stable
+- Android Studio / Xcode
+- مشروع Supabase
+- مشروع Firebase
+- Google Maps API Key
 
-### 1. إعداد المتغيرات
+## أسرار التطبيق المطلوبة للعميل Flutter
+
+يجب تمرير هذه القيم عبر `--dart-define`:
 
 ```bash
-# نسخ ملف المتغيرات
-cp .env.example .env
-# ثم تعبئة القيم الحقيقية
+flutter run \
+  --dart-define=SUPABASE_URL='https://your-project.supabase.co' \
+  --dart-define=SUPABASE_ANON_KEY='your_anon_key' \
+  --dart-define=GOOGLE_MAPS_API_KEY='your_google_maps_key' \
+  --dart-define=SUPPORT_WHATSAPP_NUMBER='971501234567' \
+  --dart-define=ENABLE_DEMO_LOGINS=false
 ```
 
-### 2. إعداد Android
+> ملاحظة: **لا** تضع `SUPABASE_SERVICE_ROLE_KEY` أو `FCM_SERVICE_ACCOUNT_JSON` داخل تطبيق Flutter.
 
-أضف مفتاح Google Maps في `android/local.properties`:
+## أسرار الخادم فقط
+
+هذه القيم مطلوبة فقط داخل Supabase Edge Functions secrets:
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SERVICE_ROLE_KEY`
+- `FCM_SERVICE_ACCOUNT_JSON`
+
+## ترتيب التنفيذ الصحيح
+
+### 1) شغّل سكربتات القاعدة الأساسية القديمة
+نفّذ الملفات الأساسية المطلوبة من مجلد `database/` حسب ترتيب المشروع الأصلي.
+
+### 2) شغّل سكربت التقوية الأمنية الجديد
+نفّذ:
+
+```sql
+-- database/2026_06_29_phase1_security_hardening.sql
+```
+
+### 3) انشر Edge Functions
+انشر الدوال التالية على Supabase:
+- `dispatch-trip-notification`
+- `delete-account`
+
+ويوجد سكربت مساعد للتنفيذ في:
+
+```text
+scripts/deploy_phase1_supabase.sh
+```
+
+### 4) Android
+انسخ القيمة إلى `android/local.properties` باستخدام الملف المساعد:
+
+```text
+android/local.properties.example
+```
+
+ثم أضف داخله:
+
 ```properties
 GOOGLE_MAPS_API_KEY=YOUR_KEY_HERE
 ```
 
-### 3. إعداد قاعدة البيانات
+ولتوقيع نسخة Release أنشئ أيضًا:
 
-شغّل ملفات SQL بالترتيب من مجلد `database/`:
-```
-database/setup_database.sql          → الجداول الأساسية
-database/06_live_tracking_update.sql → التتبع الحي
-database/07_add_lat_lng_to_profiles.sql
-database/08_add_fcm_token_to_profiles.sql
-database/08_create_support_tickets.sql
-database/add_driver_rating.sql
-database/add_payment_deadline.sql
-database/add_vehicle_info_columns.sql
-database/add_withdrawal_requests.sql
+```text
+android/key.properties
 ```
 
-### 4. التشغيل
+بالاعتماد على:
+
+```text
+android/key.properties.example
+```
+
+> إذا لم يكن ملف التوقيع موجودًا، فالمشروع سيستعمل توقيع debug مؤقتًا فقط لاختبارات البناء المحلية.
+
+### 5) iOS
+تم تجهيز المشروع لقراءة مفتاح الخرائط من ملف secrets محلي.
+
+انسخ:
+
+```text
+ios/Flutter/Secrets.xcconfig.example
+```
+
+إلى:
+
+```text
+ios/Flutter/Secrets.xcconfig
+```
+
+ثم ضع داخله:
+
+```properties
+GOOGLE_MAPS_API_KEY=YOUR_KEY_HERE
+```
+
+ويلزمك أيضًا تجهيز:
+- `ios/Runner/GoogleService-Info.plist`
+- تفعيل Capabilities المطلوبة للإشعارات والموقع عند الحاجة
+
+## بناء التطبيق
+
+### تشغيل محلي
 
 ```bash
+flutter pub get
 flutter run \
-  --dart-define=SUPABASE_URL='https://xxx.supabase.co' \
-  --dart-define=SUPABASE_ANON_KEY='your_key' \
-  --dart-define=GOOGLE_MAPS_API_KEY='your_key' \
-  --dart-define=FCM_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}'
+  --dart-define=SUPABASE_URL='https://your-project.supabase.co' \
+  --dart-define=SUPABASE_ANON_KEY='your_anon_key' \
+  --dart-define=GOOGLE_MAPS_API_KEY='your_google_maps_key' \
+  --dart-define=SUPPORT_WHATSAPP_NUMBER='971501234567' \
+  --dart-define=ENABLE_DEMO_LOGINS=false
 ```
 
-### 5. بناء APK
+### Android release
 
 ```bash
 flutter build apk --release \
-  --dart-define=SUPABASE_URL='...' \
-  --dart-define=SUPABASE_ANON_KEY='...' \
-  --dart-define=GOOGLE_MAPS_API_KEY='...' \
-  --dart-define=FCM_SERVICE_ACCOUNT_JSON='...'
+  --dart-define=SUPABASE_URL='https://your-project.supabase.co' \
+  --dart-define=SUPABASE_ANON_KEY='your_anon_key' \
+  --dart-define=GOOGLE_MAPS_API_KEY='your_google_maps_key' \
+  --dart-define=SUPPORT_WHATSAPP_NUMBER='971501234567' \
+  --dart-define=ENABLE_DEMO_LOGINS=false
 ```
 
-## 🔧 التقنيات المستخدمة
+## CI
 
-| التقنية | الاستخدام |
-|---|---|
-| Flutter & Dart | واجهة المستخدم |
-| Supabase | Backend & Auth & Realtime |
-| Firebase | Push Notifications & Crashlytics & Analytics |
-| Google Maps | الخرائط والملاحة |
-| Riverpod | إدارة الحالة |
-| GoRouter | التوجيه |
+تمت إضافة GitHub Actions workflow داخل:
 
-## 📜 الترخيص
+```text
+.github/workflows/flutter_ci.yml
+```
+
+ويقوم بـ:
+- `flutter pub get`
+- `dart format --set-exit-if-changed`
+- `flutter analyze`
+- `flutter test`
+
+## ملاحظات مهمة
+
+- ملفات Firebase الخاصة بـ iOS ما زالت تحتاج إضافتها من مشروع Firebase الحقيقي.
+- مفتاح Google Maps الحقيقي ما زال مطلوبًا لتشغيل الخرائط والمسارات.
+- رقم واتساب للدعم يمرر عبر `SUPPORT_WHATSAPP_NUMBER` حتى لا يبقى أي رابط placeholder داخل التطبيق.
+- تسجيلات الدخول التجريبية أصبحت مغلقة افتراضيًا، ولا تعمل إلا عند تمرير `ENABLE_DEMO_LOGINS=true` مع تزويد `DEMO_CUSTOMER_EMAIL` و`DEMO_DRIVER_EMAIL` و`DEMO_LOGIN_PASSWORD` صراحة.
+- إذا كنت قد استخدمت Service Role Key سابقًا داخل التطبيق، قم بتدوير المفتاح بعد اكتمال النقل للخادم.
+- داخل Supabase Edge Functions استخدم secret باسم `SERVICE_ROLE_KEY` بدل `SUPABASE_SERVICE_ROLE_KEY` لأن الأسماء التي تبدأ بـ `SUPABASE_` محجوزة من المنصة.
+
+## الترخيص
 
 هذا المشروع خاص. جميع الحقوق محفوظة.

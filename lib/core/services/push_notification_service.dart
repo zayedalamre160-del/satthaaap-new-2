@@ -57,7 +57,7 @@ class PushNotificationService {
     try {
       String? token = await _fcm.getToken();
       if (token != null) {
-        debugPrint('FCM Token: $token');
+        debugPrint('FCM token received successfully');
         await _saveDeviceToken(token);
       }
     } catch (e) {
@@ -66,7 +66,7 @@ class PushNotificationService {
 
     // Listen to token refresh
     _fcm.onTokenRefresh.listen((String token) {
-      debugPrint('FCM Token refreshed: $token');
+      debugPrint('FCM token refreshed successfully');
       _saveDeviceToken(token);
     });
 

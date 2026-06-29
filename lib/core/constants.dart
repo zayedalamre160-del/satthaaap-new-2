@@ -1,19 +1,57 @@
-// App-wide constants for Hala Sattha
+// App-wide constants for Discovery Towing
 
 class AppConstants {
   // Supabase
-  // Note: Pass these via --dart-define during build
-  // example: flutter run --dart-define=SUPABASE_URL='your_url' --dart-define=SUPABASE_ANON_KEY='your_key'
+  // Pass these via --dart-define during build.
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
 
   // Google Maps
-  // example: flutter run --dart-define=GOOGLE_MAPS_API_KEY='your_key'
-  static const String googleMapsApiKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY');
+  static const String googleMapsApiKey = String.fromEnvironment(
+    'GOOGLE_MAPS_API_KEY',
+  );
+
+  // Operational flags
+  static const bool enableDemoLogins = bool.fromEnvironment(
+    'ENABLE_DEMO_LOGINS',
+    defaultValue: false,
+  );
+  static const String demoCustomerEmail = String.fromEnvironment(
+    'DEMO_CUSTOMER_EMAIL',
+  );
+  static const String demoDriverEmail = String.fromEnvironment(
+    'DEMO_DRIVER_EMAIL',
+  );
+  static const String demoLoginPassword = String.fromEnvironment(
+    'DEMO_LOGIN_PASSWORD',
+  );
+
+  // Support / contact
+  // Store as digits only in E.164 style without the leading +, e.g. 971501234567.
+  static const String supportWhatsappNumber = String.fromEnvironment(
+    'SUPPORT_WHATSAPP_NUMBER',
+  );
+
+  static bool get hasGoogleMapsKey => googleMapsApiKey.trim().isNotEmpty;
+  static bool get hasSupportWhatsapp => supportWhatsappNumber.trim().isNotEmpty;
+  static bool get canShowDemoLogins =>
+      enableDemoLogins &&
+      demoCustomerEmail.trim().isNotEmpty &&
+      demoDriverEmail.trim().isNotEmpty &&
+      demoLoginPassword.trim().isNotEmpty;
+
+  static Uri? buildSupportWhatsappUri(String message) {
+    final number = supportWhatsappNumber.trim();
+    if (number.isEmpty) return null;
+
+    return Uri.https('wa.me', '/$number', {'text': message});
+  }
 
   // Timers
-  static const int driverResponseTimeoutSeconds = 60; // 60 ثانية للسائق
-  static const int paymentTimeoutMinutes = 10; // 10 دقائق للدفع
+  static const int driverResponseTimeoutSeconds = 60;
+  static const int paymentTimeoutMinutes = 10;
 
   // Default Location (Abu Dhabi)
   static const double defaultLat = 24.4539;

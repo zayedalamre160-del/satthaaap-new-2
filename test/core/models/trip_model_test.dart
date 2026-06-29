@@ -22,8 +22,8 @@ void main() {
       'driver_current_lat': 24.4600,
       'driver_current_lng': 54.3800,
       'driver_heading': 45.0,
-      'driver_rating': 5,
-      'rating_comment': 'Great service!',
+      'customer_rating': 5,
+      'customer_comment': 'Great service!',
       'created_at': '2026-01-01T11:50:00.000Z',
       'updated_at': '2026-01-01T12:05:00.000Z',
     };

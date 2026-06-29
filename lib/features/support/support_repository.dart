@@ -18,7 +18,7 @@ class SupportRepository {
       'user_type': userType,
       'issue_type': issueType,
       'description': description,
-      'trip_id': ?tripId,
+      if (tripId != null) 'trip_id': tripId,
     });
   }
 

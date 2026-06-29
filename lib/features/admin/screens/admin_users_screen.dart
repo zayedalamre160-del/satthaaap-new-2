@@ -50,10 +50,14 @@ class AdminUsersScreen extends ConsumerWidget {
                   leading: CircleAvatar(
                     backgroundColor: user['role'] == 'driver'
                         ? Colors.orange
+                        : user['role'] == 'admin'
+                        ? Colors.purple
                         : AppTheme.primaryBlue,
                     child: Icon(
                       user['role'] == 'driver'
                           ? Icons.local_shipping
+                          : user['role'] == 'admin'
+                          ? Icons.admin_panel_settings
                           : Icons.person,
                       color: Colors.white,
                     ),
@@ -70,7 +74,7 @@ class AdminUsersScreen extends ConsumerWidget {
                     children: [
                       const SizedBox(height: 4),
                       Text(
-                        'الدور: ${user['role'] == 'driver' ? 'سائق' : 'عميل'}',
+                        'الدور: ${user['role'] == 'driver' ? 'سائق' : user['role'] == 'admin' ? 'أدمن' : 'عميل'}',
                         style: const TextStyle(color: AppTheme.textMuted),
                       ),
                       if (user['phone'] != null)
@@ -121,9 +125,9 @@ class AdminUsersScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('حذف مستخدم'),
+        title: const Text('تعطيل مستخدم'),
         content: Text(
-          'هل أنت متأكد من رغبتك في حذف "$name" وحظر دخوله للتطبيق؟\nلا يمكن التراجع عن هذا الإجراء.',
+          'هل أنت متأكد من رغبتك في تعطيل "$name" ومنعه من دخول التطبيق؟\nيمكن إعادة تفعيل الحساب لاحقاً من قاعدة البيانات إذا لزم.',
         ),
         actions: [
           TextButton(
@@ -137,9 +141,9 @@ class AdminUsersScreen extends ConsumerWidget {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(const SnackBar(content: Text('تم حذف المستخدم')));
+              ).showSnackBar(const SnackBar(content: Text('تم تعطيل المستخدم')));
             },
-            child: const Text('حذف'),
+            child: const Text('تعطيل'),
           ),
         ],
       ),

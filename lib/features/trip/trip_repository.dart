@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,64 +10,34 @@ class TripRepository {
 
   TripRepository(this._client);
 
-  /// Get nearby online drivers
+  /// Get nearby online drivers using a secure RPC that only exposes safe fields.
   Future<List<Map<String, dynamic>>> getNearbyDrivers({String? carType}) async {
-    debugPrint('🚗 TripRepository: Fetching online drivers (Type: $carType)');
-    final query = _client
-        .from('profiles')
-        .select()
-        .eq('role', 'driver')
-        .eq('is_online', true);
+    debugPrint('🚗 TripRepository: Fetching public online drivers (Type: $carType)');
 
-    final response = await query;
+    final response = await _client.rpc(
+      'list_public_online_drivers',
+      params: {'p_car_type': carType},
+    );
 
-    var drivers = List<Map<String, dynamic>>.from(response);
-
-    // Filter by carType on client side (supports comma-separated vehicle_type)
-    if (carType != null && carType.isNotEmpty) {
-      drivers = drivers.where((d) {
-        final driverTypes = (d['vehicle_type'] ?? '').toString();
-        return driverTypes.split(',').map((e) => e.trim()).contains(carType);
-      }).toList();
-    }
-
+    final drivers = List<Map<String, dynamic>>.from(response as List);
     debugPrint('🚗 TripRepository: Found ${drivers.length} online drivers');
     return drivers;
   }
 
-  /// Stream online drivers (real-time updates)
-  Stream<List<Map<String, dynamic>>> streamOnlineDrivers({String? carType}) {
+  /// Stream public online drivers using secure polling.
+  ///
+  /// We intentionally poll a safe RPC instead of subscribing directly to the
+  /// profiles table so private fields stay protected by RLS.
+  Stream<List<Map<String, dynamic>>> streamOnlineDrivers({String? carType}) async* {
     debugPrint(
-      '🚗 TripRepository: Starting online drivers stream (Type: $carType)',
+      '🚗 TripRepository: Starting secure online drivers polling stream (Type: $carType)',
     );
-    return _client.from('profiles').stream(primaryKey: ['id']).eq('role', 'driver').map((
-      data,
-    ) {
-      var onlineDrivers = data.where((d) => d['is_online'] == true).toList();
 
-      debugPrint(
-        '🔍 TripRepository: Total online drivers found: ${onlineDrivers.length}',
-      );
-      for (var d in onlineDrivers) {
-        debugPrint(
-          '   - Driver: ${d['full_name']}, Type: ${d['vehicle_type']}, Online: ${d['is_online']}',
-        );
-      }
+    yield await getNearbyDrivers(carType: carType);
 
-      if (carType != null && carType.isNotEmpty) {
-        // Support comma-separated vehicle_type (driver can accept multiple types)
-        onlineDrivers = onlineDrivers.where((d) {
-          final driverTypes = (d['vehicle_type'] ?? '').toString();
-          // Check if the driver's vehicle_type contains the requested carType
-          return driverTypes.split(',').map((e) => e.trim()).contains(carType);
-        }).toList();
-      }
-
-      debugPrint(
-        '🚗 TripRepository: Stream has ${onlineDrivers.length} online drivers',
-      );
-      return onlineDrivers;
-    });
+    yield* Stream.periodic(const Duration(seconds: 8)).asyncMap(
+      (_) => getNearbyDrivers(carType: carType),
+    );
   }
 
   /// Create a new trip request
@@ -238,29 +209,27 @@ class TripRepository {
 
   /// Update driver online status
   /// Delegates to the same RPC function used by AuthRepository
-  Future<void> setDriverOnlineStatus(String userId, bool isOnline) async {
+  Future<void> setDriverOnlineStatus(
+    String userId,
+    bool isOnline, {
+    String? tripId,
+  }) async {
     debugPrint(
       '🔄 TripRepository: Setting driver $userId online status to $isOnline (via RPC)',
     );
     try {
       await _client.rpc(
         'set_driver_online',
-        params: {'p_driver_id': userId, 'p_is_online': isOnline},
+        params: {
+          'p_driver_id': userId,
+          'p_is_online': isOnline,
+          'p_trip_id': tripId,
+        },
       );
-      debugPrint(
-        '✅ TripRepository: Driver online status updated via RPC',
-      );
+      debugPrint('✅ TripRepository: Driver online status updated via RPC');
     } catch (rpcError) {
-      debugPrint(
-        '⚠️ TripRepository: RPC failed ($rpcError), trying direct update...',
-      );
-      await _client
-          .from('profiles')
-          .update({
-            'is_online': isOnline,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', userId);
+      debugPrint('❌ TripRepository: RPC failed while updating driver status: $rpcError');
+      rethrow;
     }
   }
 

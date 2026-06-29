@@ -50,7 +50,7 @@ class Profile {
       vehicleType: json['vehicle_type'] as String?,
       vehiclePlate: json['vehicle_plate'] as String?,
       walletBalance: (json['wallet_balance'] as num?)?.toDouble() ?? 0.0,
-      rating: (json['rating'] as num?)?.toDouble(),
+      rating: ((json['average_rating'] ?? json['rating']) as num?)?.toDouble(),
       totalTrips: json['total_trips'] as int?,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
@@ -75,7 +75,7 @@ class Profile {
       if (vehicleType != null) 'vehicle_type': vehicleType,
       if (vehiclePlate != null) 'vehicle_plate': vehiclePlate,
       'wallet_balance': walletBalance,
-      if (rating != null) 'rating': rating,
+      if (rating != null) 'average_rating': rating,
       if (totalTrips != null) 'total_trips': totalTrips,
     };
   }

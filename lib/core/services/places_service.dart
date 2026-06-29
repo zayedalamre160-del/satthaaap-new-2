@@ -16,7 +16,7 @@ class PlacesService {
     if (input.trim().isEmpty) return [];
 
     // Build URL with proper encoding for Arabic text
-    final queryParams = {
+    final queryParams = <String, String>{
       'input': input,
       'key': _apiKey,
       'language': 'ar',
@@ -24,7 +24,8 @@ class PlacesService {
       // Location bias toward UAE center (Abu Dhabi) for better results
       'location': '24.4539,54.3773',
       'radius': '300000', // 300km radius covers all UAE
-      'sessiontoken': ?sessionToken,
+      if (sessionToken != null && sessionToken.isNotEmpty)
+        'sessiontoken': sessionToken,
     };
 
     final uri = Uri.parse(
@@ -64,12 +65,13 @@ class PlacesService {
     String placeId, {
     String? sessionToken,
   }) async {
-    final queryParams = {
+    final queryParams = <String, String>{
       'place_id': placeId,
       'fields': 'geometry,formatted_address,name',
       'key': _apiKey,
       'language': 'ar',
-      'sessiontoken': ?sessionToken,
+      if (sessionToken != null && sessionToken.isNotEmpty)
+        'sessiontoken': sessionToken,
     };
 
     final uri = Uri.parse(

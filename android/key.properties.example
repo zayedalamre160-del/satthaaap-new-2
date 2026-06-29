@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties for release signing.
+# Do not commit the real file.
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=YOUR_KEY_ALIAS
+storeFile=../keystore/upload-keystore.jks

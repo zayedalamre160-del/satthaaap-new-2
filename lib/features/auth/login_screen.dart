@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/constants.dart';
 import '../../core/enums/enums.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/legal_pages.dart';
@@ -35,7 +36,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    
+
     if (!_isLogin && !_acceptedTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -304,10 +305,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                             ),
-                            const Text(
-                              ' و ',
-                              style: TextStyle(fontSize: 13),
-                            ),
+                            const Text(' و ', style: TextStyle(fontSize: 13)),
                             GestureDetector(
                               onTap: () => openPrivacyPolicy(context),
                               child: const Text(
@@ -355,66 +353,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
 
-                // Test Login Section
-                const SizedBox(height: 12),
-                const Divider(),
-                const SizedBox(height: 8),
-
-                Text(
-                  '🧪 تسجيل دخول تجريبي',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                if (AppConstants.canShowDemoLogins) ...[
+                  const SizedBox(height: 12),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  Text(
+                    '🧪 تسجيل دخول تجريبي',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'سيتم إنشاء الحساب تلقائياً إذا لم يكن موجوداً',
-                  style: TextStyle(color: AppTheme.textMuted, fontSize: 10),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: authState.isLoading
-                            ? null
-                            : () => _testLogin(
-                                ref,
-                                email: 'customer@test.com',
-                                password: 'test123456',
-                                role: UserRole.customer,
-                                name: 'عميل تجريبي',
-                              ),
-                        icon: const Icon(Icons.person),
-                        label: const Text('دخول كعميل'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                  const SizedBox(height: 8),
+                  Text(
+                    'سيتم إنشاء الحساب تلقائياً إذا لم يكن موجوداً',
+                    style: TextStyle(color: AppTheme.textMuted, fontSize: 10),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: authState.isLoading
+                              ? null
+                              : () => _testLogin(
+                                  ref,
+                                  email: AppConstants.demoCustomerEmail,
+                                  password: AppConstants.demoLoginPassword,
+                                  role: UserRole.customer,
+                                  name: 'عميل تجريبي',
+                                ),
+                          icon: const Icon(Icons.person),
+                          label: const Text('دخول كعميل'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: authState.isLoading
-                            ? null
-                            : () => _testLogin(
-                                ref,
-                                email: 'driver@test.com',
-                                password: 'test123456',
-                                role: UserRole.driver,
-                                name: 'سائق تجريبي',
-                              ),
-                        icon: const Icon(Icons.local_shipping),
-                        label: const Text('دخول كسائق'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: authState.isLoading
+                              ? null
+                              : () => _testLogin(
+                                  ref,
+                                  email: AppConstants.demoDriverEmail,
+                                  password: AppConstants.demoLoginPassword,
+                                  role: UserRole.driver,
+                                  name: 'سائق تجريبي',
+                                ),
+                          icon: const Icon(Icons.local_shipping),
+                          label: const Text('دخول كسائق'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
 
                 const SizedBox(height: 24),
 
